@@ -92,11 +92,13 @@ model Order {
   @@unique([userId, productId])
 }
 ```
-generate client
+- generate client
 ```npx prisma generate```
-migrate in local
+
+- migrate in local
 ```npx prisma migrate dev --name init```
-migrate in container
+
+- migrate in container
 ```docker exec -it flash_be npx prisma migrate dev --name init```
 
 make sure you added .env 
@@ -129,7 +131,8 @@ docker ps
 ```
 
 create cluster
-```docker exec -it redis-node-1 redis-cli --cluster create \
+```
+docker exec -it redis-node-1 redis-cli --cluster create \
 redis-node-1:6379 \
 redis-node-2:6379 \
 redis-node-3:6379 \
@@ -143,7 +146,8 @@ check cluster ok
 
 Start backend + worker
 After Redis Cluster OK
-```docker compose up -d be worker
+```
+docker compose up -d be worker
 ```
 
 check log
