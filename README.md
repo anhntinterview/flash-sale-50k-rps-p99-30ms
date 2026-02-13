@@ -39,13 +39,6 @@ The system is built to simulate and validate a real-world flash sale scenario wi
 
 ![alt text](image-1.png)
 
-
-## High-Level Flow
-
-- Client (Next.js)  
-- Backend API (Node.js)  
-- Redis (Atomic Lua Script – Stock Decrement)  
-- PostgreSQL (Order Persistence)
 ---
 
 # 🏗 2. Technology Stack
@@ -66,14 +59,97 @@ The system is built to simulate and validate a real-world flash sale scenario wi
 ---
 
 # 🧩 3. How to Run the System
+
+## Preprocess - Install be, fe and postgres prisma
+
+```
+npx prisma init
+```
+prisma schema structure
+```
+be/
+ ├── prisma/
+ │    └── schema.prisma
+ └── .env
+```
+be/prisma/schema.prisma
+```
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Order {
+  id        String   @id
+  userId    String
+  productId String
+  createdAt DateTime @default(now())
+
+  @@unique([userId, productId])
+}
+```
+generate client
+```npx prisma generate```
+migrate in local
+```npx prisma migrate dev --name init```
+migrate in container
+```docker exec -it flash_be npx prisma migrate dev --name init```
+
+make sure you added .env 
+for be
+```
+DATABASE_URL="postgresql://flash:flash@postgres:5432/flashsale?schema=public"
+REDIS_CLUSTER_NODES=redis-node-1:6379,redis-node-2:6379,redis-node-3:6379
+NODE_ENV=development
+```
+
+add .env.local
+for fe
+```
+NEXT_PUBLIC_API_URL=http://localhost:3000
+```
+
 ## Step 1 – Start Infrastructure
+```
+docker compose build
+# or docker compose build --no-cache 
 docker compose up -d
-
-
+```
+Start infrastructure first
+```
+docker compose up -d postgres redis-node-1 redis-node-2 redis-node-3
+```
 Ensure services are running:
 ```
 docker ps
 ```
+
+create cluster
+```docker exec -it redis-node-1 redis-cli --cluster create \
+redis-node-1:6379 \
+redis-node-2:6379 \
+redis-node-3:6379 \
+--cluster-replicas 0
+```
+type
+```yes```
+check cluster ok
+```docker exec -it redis-node-1 redis-cli cluster info```
+```cluster_state:ok```
+
+Start backend + worker
+After Redis Cluster OK
+```docker compose up -d be worker
+```
+
+check log
+```docker logs -f flash_be```
+```docker logs -f flash_worker```
+
 ## Step 2 – Verify Backend
 ```
 curl http://localhost:3000
@@ -193,7 +269,7 @@ Constant Arrival Rate
 
 ## k6 Configuration
 
-```js
+```
 export const options = {
   scenarios: {
     flash_sale: {
