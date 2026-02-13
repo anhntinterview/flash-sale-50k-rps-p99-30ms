@@ -1,0 +1,130 @@
+version: "3.9"
+
+services:
+  # ==========================
+  # POSTGRES
+  # ==========================
+  postgres:
+    image: postgres:15
+    container_name: flash_postgres
+    restart: always
+    environment:
+      POSTGRES_USER: flash
+      POSTGRES_PASSWORD: flash
+      POSTGRES_DB: flashsale
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - flashsale
+
+  # ==========================
+  # REDIS CLUSTER NODES
+  # ==========================
+  redis-node-1:
+    image: redis:7
+    container_name: redis-node-1
+    command: >
+      redis-server
+      --cluster-enabled yes
+      --cluster-config-file nodes.conf
+      --cluster-node-timeout 5000
+      --appendonly yes
+    ports:
+      - "7001:6379"
+    networks:
+      - flashsale
+
+  redis-node-2:
+    image: redis:7
+    container_name: redis-node-2
+    command: >
+      redis-server
+      --cluster-enabled yes
+      --cluster-config-file nodes.conf
+      --cluster-node-timeout 5000
+      --appendonly yes
+    ports:
+      - "7002:6379"
+    networks:
+      - flashsale
+
+  redis-node-3:
+    image: redis:7
+    container_name: redis-node-3
+    command: >
+      redis-server
+      --cluster-enabled yes
+      --cluster-config-file nodes.conf
+      --cluster-node-timeout 5000
+      --appendonly yes
+    ports:
+      - "7003:6379"
+    networks:
+      - flashsale
+
+  # ==========================
+  # BACKEND (NestJS API)
+  # ==========================
+  be:
+    build:
+      context: ./be
+    container_name: flash_be
+    restart: always
+    command: npm run start:dev
+    volumes:
+      - ./be:/app
+      - /app/node_modules
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_HOST: postgres
+      DATABASE_PORT: 5432
+      DATABASE_USER: flash
+      DATABASE_PASSWORD: flash
+      DATABASE_NAME: flashsale
+
+      REDIS_CLUSTER_NODES: 
+redis-node-1:6379,redis-node-2:6379,redis-node-3:6379
+    depends_on:
+      - postgres
+      - redis-node-1
+      - redis-node-2
+      - redis-node-3
+    networks:
+      - flashsale
+
+  # ==========================
+  # WORKER ORDER
+  # ==========================
+  worker:
+    build:
+      context: ./be
+    container_name: flash_worker
+    restart: always
+    command: npm run start:worker
+    volumes:
+      - ./be:/app
+      - /app/node_modules
+    environment:
+      DATABASE_HOST: postgres
+      DATABASE_PORT: 5432
+      DATABASE_USER: flash
+      DATABASE_PASSWORD: flash
+      DATABASE_NAME: flashsale
+
+      REDIS_CLUSTER_NODES: 
+redis-node-1:6379,redis-node-2:6379,redis-node-3:6379
+    depends_on:
+      - postgres
+      - redis-node-1
+    networks:
+      - flashsale
+
+networks:
+  flashsale:
+
+volumes:
+  pgdata:
+
