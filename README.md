@@ -118,8 +118,7 @@ NEXT_PUBLIC_API_URL=http://localhost:3000
 ## Step 1 – Start Infrastructure
 ```
 docker compose build
-# or docker compose build --no-cache 
-docker compose up -d
+# or docker compose build --no-cache
 ```
 Start infrastructure first
 ```
