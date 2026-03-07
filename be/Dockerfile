@@ -19,6 +19,13 @@ RUN npx prisma generate
 
 COPY . .
 
+RUN npm install -g ts-node
+
+# Init Stock & migrate database
+RUN chmod +x docker-entrypoint.sh
+
+ENTRYPOINT ["./docker-entrypoint.sh"]
+
 EXPOSE 3000
 
 CMD ["npm", "run", "start:dev"]

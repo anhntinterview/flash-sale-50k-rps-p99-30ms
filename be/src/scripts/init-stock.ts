@@ -5,9 +5,9 @@ async function initStock() {
 
   const redis = new Redis.Cluster(
     [
-      { host: 'localhost', port: 7001 },
-      { host: 'localhost', port: 7002 },
-      { host: 'localhost', port: 7003 },
+      { host: 'redis-node-1', port: 6379 },
+      { host: 'redis-node-2', port: 6379 },
+      { host: 'redis-node-3', port: 6379 },
     ],
     {
       redisOptions: {
@@ -30,8 +30,8 @@ async function initStock() {
     console.log('🏓 PING OK');
 
     const productId = 'product-001';
-    const stockKey = `flash:stock:${productId}`;
-    const userKey = `flash:user:${productId}`;
+    const stockKey = `flash:stock:{${productId}}`;
+    const userKey = `flash:user:{${productId}}`;
 
     await redis.set(stockKey, '100000');
     await redis.del(userKey);

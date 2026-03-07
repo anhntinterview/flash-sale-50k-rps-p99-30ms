@@ -44,16 +44,19 @@ The system is built to simulate and validate a real-world flash sale scenario wi
 # 🏗 2. Technology Stack
 
 ## Backend
+
 - Node.js (REST API)
 - Redis 7 (Cluster Mode – 3 nodes)
 - PostgreSQL 15
 - Docker
 
 ## Frontend
+
 - Next.js
 - HTTP API integration
 
 ## Load Testing
+
 - k6 (constant-arrival-rate model)
 
 ---
@@ -65,14 +68,18 @@ The system is built to simulate and validate a real-world flash sale scenario wi
 ```
 npx prisma init
 ```
+
 prisma schema structure
+
 ```
 be/
  ├── prisma/
  │    └── schema.prisma
  └── .env
 ```
+
 be/prisma/schema.prisma
+
 ```
 datasource db {
   provider = "postgresql"
@@ -92,17 +99,19 @@ model Order {
   @@unique([userId, productId])
 }
 ```
+
 - generate client
-```npx prisma generate```
+  `npx prisma generate`
 
 - migrate in local
-```npx prisma migrate dev --name init```
+  `npx prisma migrate dev --name init`
 
 - migrate in container
-```docker exec -it flash_be npx prisma migrate dev --name init```
+  `docker exec -it flash_be npx prisma migrate dev --name init`
 
-make sure you added .env 
+make sure you added .env
 for be
+
 ```
 DATABASE_URL="postgresql://flash:flash@postgres:5432/flashsale?schema=public"
 REDIS_CLUSTER_NODES=redis-node-1:6379,redis-node-2:6379,redis-node-3:6379
@@ -111,25 +120,32 @@ NODE_ENV=development
 
 add .env.local
 for fe
+
 ```
 NEXT_PUBLIC_API_URL=http://localhost:3000
 ```
 
 ## Step 1 – Start Infrastructure
+
 ```
 docker compose build
 # or docker compose build --no-cache
 ```
+
 Start infrastructure first
+
 ```
 docker compose up -d postgres redis-node-1 redis-node-2 redis-node-3
 ```
+
 Ensure services are running:
+
 ```
 docker ps
 ```
 
 create cluster
+
 ```
 docker exec -it redis-node-1 redis-cli --cluster create \
 redis-node-1:6379 \
@@ -137,28 +153,93 @@ redis-node-2:6379 \
 redis-node-3:6379 \
 --cluster-replicas 0
 ```
+
 type
-```yes```
+`yes`
 check cluster ok
-```docker exec -it redis-node-1 redis-cli cluster info```
-```cluster_state:ok```
+`docker exec -it redis-node-1 redis-cli cluster info`
+`cluster_state:ok`
+
+### Create database schema (Prisma)
+
+Access to container backend:
+
+```
+docker exec -it flash_be sh
+```
+
+execute:
+
+```
+npx prisma db push
+```
+
+Prisma are going to create table:
+
+```
+Order
+```
+
+Exit container:
+
+```
+exit
+```
+
+### Implement stock to Redis
+
+Run script:
+
+```
+docker exec -it flash_be npm run init:stock
+```
+
+If execute successfullt:
+
+```
+Redis Cluster is connecting
+PING OK
+Stock was set: 100000
+6️⃣ Kiểm tra Redis key
+```
+
+Access to redis:
+
+```
+docker exec -it redis-node-1 redis-cli -c
+```
+
+check stock:
+
+```
+GET flash:stock:{product-001}
+```
+
+Expected:
+
+```
+100000
+```
 
 Start backend + worker
 After Redis Cluster OK
+
 ```
 docker compose up -d be worker
 ```
 
 check log
-```docker logs -f flash_be```
-```docker logs -f flash_worker```
+`docker logs -f flash_be`
+`docker logs -f flash_worker`
 
 ## Step 2 – Verify Backend
+
 ```
 curl http://localhost:3000
 ```
 
 Expected:
+
 ```
 {"message":"Cannot GET /","error":"Not Found","statusCode":404}
 ```
@@ -168,11 +249,15 @@ This confirms backend is reachable.
 ## Step 3 – Verify Frontend
 
 Open:
+
 ```
 http://localhost:3001
 ```
+
 # 🧰 3.1. Manual API Test (curl)
+
 ✅ 1. Test Normal Purchase
+
 ```
 curl -X POST http://localhost:3000/sale/product-001 \
   -H "Content-Type: application/json" \
@@ -180,10 +265,13 @@ curl -X POST http://localhost:3000/sale/product-001 \
 ```
 
 Expected:
+
 ```
 {"message":"Success"}
 ```
+
 # 🔁 3.2. Test Duplicate Purchase
+
 ```
 curl -X POST http://localhost:3000/sale/product-001 \
   -H "Content-Type: application/json" \
@@ -191,6 +279,7 @@ curl -X POST http://localhost:3000/sale/product-001 \
 ```
 
 Expected:
+
 ```
 {"message":"Duplicate order"}
 ```
@@ -200,6 +289,7 @@ Stock must NOT decrease again.
 # ❌ 3.3 Test Sold Out Case
 
 After stock reaches zero:
+
 ```
 curl -X POST http://localhost:3000/sale/product-001 \
   -H "Content-Type: application/json" \
@@ -207,12 +297,15 @@ curl -X POST http://localhost:3000/sale/product-001 \
 ```
 
 Expected:
+
 ```
 {"message":"Sold out"}
 ```
+
 # ⚡ 3.4. Concurrent Purchase Test (Shell)
 
 Simulate 100 concurrent users:
+
 ```
 for i in {1..100}
 do
@@ -224,6 +317,7 @@ wait
 ```
 
 This validates:
+
 - No overselling
 - No race condition
 - Correct duplicate handling
@@ -232,14 +326,14 @@ This validates:
 
 # 3.4. Service Overview
 
-| Service | Port | Description |
-|----------|------|-------------|
-| flash_fe | 3001 | Frontend |
-| flash_be | 3000 | Backend API |
+| Service      | Port | Description        |
+| ------------ | ---- | ------------------ |
+| flash_fe     | 3001 | Frontend           |
+| flash_be     | 3000 | Backend API        |
 | redis-node-1 | 7001 | Redis Cluster Node |
 | redis-node-2 | 7002 | Redis Cluster Node |
 | redis-node-3 | 7003 | Redis Cluster Node |
-| postgres | 5432 | Database |
+| postgres     | 5432 | Database           |
 
 ---
 
@@ -298,13 +392,13 @@ export const options = {
 
 ## Latency Metrics
 
-| Metric | Value |
-|----------|------|
+| Metric  | Value |
+| ------- | ----- |
 | Average | 1.03s |
-| Median | 939ms |
-| P90 | 1.51s |
-| P95 | 1.7s |
-| Max | 12.8s |
+| Median  | 939ms |
+| P90     | 1.51s |
+| P95     | 1.7s  |
+| Max     | 12.8s |
 
 ---
 
@@ -332,9 +426,9 @@ This aligns with the observed average latency (~1 second).
 Based on current benchmark results:
 
 | Target Load | Estimated Backend Instances |
-|----------|------|
-| 10,000 RPS | ~10 instances |
-| 50,000 RPS | ~50 instances |
+| ----------- | --------------------------- |
+| 10,000 RPS  | ~10 instances               |
+| 50,000 RPS  | ~50 instances               |
 
 Since stock logic is handled atomically in Redis, horizontal scaling is near-linear at the backend layer.
 
